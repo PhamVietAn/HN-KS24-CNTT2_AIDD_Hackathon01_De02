@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createRental, fetchDevices, fetchHealth, fetchRentals, pickUpRental } from "./api/rentalsApi";
+import { createRental, fetchDevices, fetchHealth, fetchRentals, pickUpRental, fetchRentalDetail, extendRental } from "./api/rentalsApi";
 
 const INITIAL_FORM = {
   deviceId: "1",
@@ -23,6 +23,9 @@ export default function App() {
   const [rentals, setRentals] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [filters, setFilters] = useState({ status: "", category: "", date: "" });
+  const [detail, setDetail] = useState(null);
+  const [newEndDate, setNewEndDate] = useState("");
+  const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextFilters = filters) {
@@ -60,6 +63,24 @@ export default function App() {
       setBanner({ type: "ok", text: `Đã nhận máy cho đơn #${id}` });
       await refreshList();
     } catch (err) { setBanner({ type: "err", text: err.message }); }
+  }
+
+  async function showDetail(id) {
+    try { setDetail(await fetchRentalDetail(id)); setNewEndDate(""); }
+    catch (err) { setBanner({ type: "err", text: err.message }); }
+  }
+
+  async function handleExtend(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const data = await extendRental(detail.rental.id, newEndDate);
+      setDetail(data);
+      setBanner({ type: "ok", text: `Gia hạn thành công. Phí lần này: ${money(data.fee)}` });
+      setNewEndDate("");
+      await refreshList();
+    } catch (err) { setBanner({ type: "err", text: err.message }); }
+    finally { setBusy(false); }
   }
 
   function changeFilter(field, value) {
@@ -101,6 +122,19 @@ export default function App() {
         </form>
       </div>
 
+      {detail && <section className="card" aria-label="Chi tiết đơn thuê">
+        <h3>Đơn #{detail.rental.id} · {detail.rental.device.name}</h3>
+        <p>Hạn hiện tại: {detail.rental.endDate} · Đã gia hạn {detail.rental.extensionCount}/2 lần · Tổng phí gia hạn: {money(detail.rental.extensionFee)}</p>
+        {["RESERVED", "PICKED_UP"].includes(detail.rental.status) && <form onSubmit={handleExtend}>
+          <label>Ngày trả mới <input required type="date" value={newEndDate} onChange={(e) => setNewEndDate(e.target.value)} /></label>{" "}
+          <button disabled={busy}>Gia hạn</button>
+        </form>}
+        <h4>Lịch sử gia hạn</h4>
+        {detail.history.length === 0 ? <p>Chưa có bản ghi chi tiết. Tổng lượt cũ được giữ theo dữ liệu đã lưu.</p> :
+          <ul>{detail.history.map((entry) => <li key={entry.id}>{entry.createdAt}: {entry.oldEndDate} → {entry.newEndDate} · +{entry.addedDays} ngày · {money(entry.fee)}</li>)}</ul>}
+        <button className="secondary" onClick={() => setDetail(null)}>Đóng chi tiết</button>
+      </section>}
+
       <div className="card">
         <div className="filter-row">
           <select aria-label="Loại thiết bị" value={filters.category} onChange={(e) => changeFilter("category", e.target.value)}>
@@ -132,7 +166,9 @@ export default function App() {
                 <td>{money(rental.rentalFee + rental.extensionFee)}</td>
                 <td>{money(rental.deposit)}</td>
                 <td>{STATUS_LABELS[rental.status] || rental.status}</td>
-                <td>{rental.status === "RESERVED" && <button onClick={() => handlePickup(rental.id)}>Nhận máy</button>}</td>
+                <td className="actions">{rental.status === "RESERVED" && <button onClick={() => handlePickup(rental.id)}>Nhận máy</button>}
+                  <button className="secondary" onClick={() => showDetail(rental.id)}>Gia hạn / Lịch sử</button>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -4,17 +4,22 @@ import com.lenshub.dto.CreateRentalRequest;
 import com.lenshub.exception.ApiException;
 import com.lenshub.model.Device;
 import com.lenshub.model.DeviceCategory;
+import com.lenshub.model.ExtensionLog;
 import com.lenshub.model.Rental;
 import com.lenshub.model.RentalStatus;
 import com.lenshub.repository.DeviceRepository;
+import com.lenshub.repository.ExtensionLogRepository;
 import com.lenshub.repository.RentalRepository;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RentalService {
@@ -23,14 +28,17 @@ public class RentalService {
 
   private final RentalRepository rentalRepository;
   private final DeviceRepository deviceRepository;
+  private final ExtensionLogRepository extensionLogRepository;
   private final String configuredToday;
 
   public RentalService(
       RentalRepository rentalRepository,
       DeviceRepository deviceRepository,
+      ExtensionLogRepository extensionLogRepository,
       @Value("${lenshub.today:2026-12-21}") String configuredToday) {
     this.rentalRepository = rentalRepository;
     this.deviceRepository = deviceRepository;
+    this.extensionLogRepository = extensionLogRepository;
     this.configuredToday = configuredToday;
   }
 
@@ -96,6 +104,7 @@ public class RentalService {
         .anyMatch(other -> periodsOverlap(start, end, other.getStartDate(), other.getEndDate()));
   }
 
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public Rental createRental(CreateRentalRequest request) {
     if (request == null || request.getCustomerName() == null || request.getCustomerName().isBlank()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "customerName is required");
@@ -103,7 +112,7 @@ public class RentalService {
     if (request.getDeviceId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "deviceId is required");
     }
-    Device device = deviceRepository.findById(request.getDeviceId())
+    Device device = deviceRepository.findLockedById(request.getDeviceId())
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Device not found"));
     LocalDate startDate = parseStrictDate(request.getStartDate(), "startDate");
     LocalDate endDate = parseStrictDate(request.getEndDate(), "endDate");
@@ -126,14 +135,15 @@ public class RentalService {
     rental.setCustomerName(request.getCustomerName().trim());
     rental.setStartDate(startDate);
     rental.setEndDate(endDate);
-    rental.setRentalFee((int) days * device.getDailyRate());
+    rental.setRentalFee(checkedMoney(days * device.getDailyRate()));
     rental.setDeposit(device.getDeposit());
     rental.setStatus(RentalStatus.RESERVED);
     return rentalRepository.save(rental);
   }
 
+  @Transactional
   public Rental pickUpRental(Long id) {
-    Rental rental = rentalRepository.findById(id)
+    Rental rental = rentalRepository.findLockedById(id)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
     if (rental.getStatus() != RentalStatus.RESERVED) {
       throw new ApiException(HttpStatus.CONFLICT, "Only RESERVED rentals can be picked up");
@@ -143,5 +153,67 @@ public class RentalService {
     }
     rental.setStatus(RentalStatus.PICKED_UP);
     return rentalRepository.save(rental);
+  }
+
+  @Transactional(readOnly = true)
+  public Map<String, Object> getRentalDetail(Long id) {
+    Rental rental = rentalRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
+    return Map.of("rental", rental, "history", extensionLogRepository.findByRentalIdOrderByIdAsc(id));
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Map<String, Object> extendRental(Long id, String rawNewEndDate) {
+    // All scheduling mutations take the device lock first. READ_COMMITTED sees
+    // bookings committed while waiting for that lock instead of an old snapshot.
+    Long deviceId = rentalRepository.findDeviceId(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
+    deviceRepository.findLockedById(deviceId)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Device not found"));
+    Rental rental = rentalRepository.findLockedById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Rental not found"));
+    if (rental.getStatus() != RentalStatus.RESERVED && rental.getStatus() != RentalStatus.PICKED_UP) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only active rentals can be extended");
+    }
+    LocalDate oldEndDate = rental.getEndDate();
+    if (oldEndDate.isBefore(getToday())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Overdue rentals cannot be extended");
+    }
+    if (rental.getExtensionCount() >= 2) {
+      throw new ApiException(HttpStatus.CONFLICT, "Maximum extension limit (2) reached");
+    }
+    LocalDate newEndDate = parseStrictDate(rawNewEndDate, "newEndDate");
+    long addedDays = ChronoUnit.DAYS.between(oldEndDate, newEndDate);
+    if (addedDays < 1 || addedDays > 7) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "One extension must add 1 to 7 days");
+    }
+    boolean conflict = rentalRepository.findByDeviceIdAndStatusIn(deviceId, ACTIVE_STATUSES).stream()
+        .filter(other -> !other.getId().equals(id))
+        .anyMatch(other -> periodsOverlap(oldEndDate.plusDays(1), newEndDate, other.getStartDate(), other.getEndDate()));
+    if (conflict) {
+      throw new ApiException(HttpStatus.CONFLICT, "Device is booked during the extra days");
+    }
+    long fifths = Math.min(addedDays, 3) * 5 + Math.max(0, addedDays - 3) * 4;
+    int fee = checkedMoney((fifths * rental.getDevice().getDailyRate() + 2) / 5);
+    rental.setEndDate(newEndDate);
+    rental.setExtensionCount(rental.getExtensionCount() + 1);
+    rental.setExtensionFee(checkedMoney((long) rental.getExtensionFee() + fee));
+    rentalRepository.save(rental);
+    ExtensionLog log = new ExtensionLog();
+    log.setRentalId(id);
+    log.setOldEndDate(oldEndDate);
+    log.setNewEndDate(newEndDate);
+    log.setAddedDays((int) addedDays);
+    log.setFee(fee);
+    log.setCreatedAt(getToday());
+    extensionLogRepository.save(log);
+    return Map.of("rental", rental, "fee", fee, "history", extensionLogRepository.findByRentalIdOrderByIdAsc(id));
+  }
+
+  private int checkedMoney(long amount) {
+    if (amount < 0 || amount > Integer.MAX_VALUE) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Amount exceeds supported integer VND range");
+    }
+    return (int) amount;
   }
 }

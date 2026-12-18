@@ -48,4 +48,10 @@ public class RentalController {
       @RequestBody(required = false) ExtendRentalRequest request) {
     return rentalService.extendRental(id, request == null ? null : request.getNewEndDate());
   }
+
+  @PostMapping("/{id}/return")
+  public Map<String, Rental> returnRental(@PathVariable Long id,
+      @RequestBody(required = false) com.fasterxml.jackson.databind.JsonNode body) {
+    return Map.of("rental", rentalService.returnRental(id, body));
+  }
 }

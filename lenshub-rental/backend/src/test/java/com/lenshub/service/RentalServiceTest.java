@@ -47,4 +47,33 @@ class RentalServiceTest {
   @Test void invalidCalendarDateIsRejected() {
     assertEquals(400, assertThrows(ApiException.class, () -> service.parseStrictDate("2026-02-29", "date")).getStatus().value());
   }
+
+  @Test void oneLateDayRoundsHalfRateAndRefundsDeposit() {
+    rental.setStatus(RentalStatus.PICKED_UP); rental.setDeposit(1000000);
+    rental.setEndDate(LocalDate.parse("2026-12-20"));
+    service.returnRental(81L, null);
+    assertEquals(150001, rental.getLateFee());
+    assertEquals(849999, rental.getRefundAmount());
+    assertEquals(RentalStatus.RETURNED, rental.getStatus());
+  }
+  @Test void threeLateDaysUseFullRateAfterFirstTwo() {
+    rental.setStatus(RentalStatus.PICKED_UP); rental.setDeposit(1000000);
+    rental.setEndDate(LocalDate.parse("2026-12-18"));
+    service.returnRental(81L, null);
+    assertEquals(600002, rental.getLateFee());
+    assertEquals(399998, rental.getRefundAmount());
+  }
+  @Test void extensionMoneyOverflowReturnsBadRequestBeforeWritingHistory() {
+    rental.getDevice().setDailyRate(Integer.MAX_VALUE);
+    assertEquals(400, assertThrows(ApiException.class, () -> service.extendRental(81L, "2026-12-25")).getStatus().value());
+    verify(logs, never()).save(any());
+  }
+  @Test void depositSettlementSupportsMaxIntegerDamageWithoutOverflow() throws Exception {
+    rental.setStatus(RentalStatus.PICKED_UP); rental.setDeposit(1000000);
+    rental.setEndDate(LocalDate.parse("2026-12-19"));
+    var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"damageFee\":2147483647}");
+    service.returnRental(81L, body);
+    assertEquals(2146783648, rental.getExtraCharge());
+    assertEquals(0, rental.getRefundAmount());
+  }
 }

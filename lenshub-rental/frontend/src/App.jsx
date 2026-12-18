@@ -134,7 +134,7 @@ export default function App() {
             ))}
           </select>
           <input
-            required aria-label="Tên khách" placeholder="Tên khách"
+            required maxLength={100} aria-label="Tên khách" placeholder="Tên khách"
             value={form.customerName}
             onChange={(e) => setForm({ ...form, customerName: e.target.value })}
           />

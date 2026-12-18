@@ -1,0 +1,30 @@
+{
+  "results": [
+    "LensHub loads with the 20 original rentals.",
+    "Date, category and status filters combine to show #6 and #7.",
+    "Pickup updates row #1 to PICKED_UP.",
+    "Extend #1 by five days costs 1,380,000 VND. History remains after reload.",
+    "Return #10 settles damage, late fee and 50,000 VND extra charge. Extension is unavailable after return.",
+    "Inclusive report 10–20 December shows 4 returned, 3 late, 75%, 2,880,000 VND.",
+    "Create rental from the browser succeeds for actual selected device, with 200,000 VND fee."
+  ],
+  "layouts": [
+    {
+      "width": 1440,
+      "documentWidth": 1440,
+      "scrollableCards": 0
+    },
+    {
+      "width": 1280,
+      "documentWidth": 1280,
+      "scrollableCards": 0
+    },
+    {
+      "width": 390,
+      "documentWidth": 390,
+      "scrollableCards": 1
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

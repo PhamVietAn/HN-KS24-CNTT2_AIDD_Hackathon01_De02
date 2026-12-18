@@ -109,6 +109,10 @@ public class RentalService {
     if (request == null || request.getCustomerName() == null || request.getCustomerName().isBlank()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "customerName is required");
     }
+    String customerName = request.getCustomerName().trim();
+    if (customerName.length() > 100) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "customerName must contain at most 100 characters");
+    }
     if (request.getDeviceId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "deviceId is required");
     }
@@ -132,7 +136,7 @@ public class RentalService {
 
     Rental rental = new Rental();
     rental.setDevice(device);
-    rental.setCustomerName(request.getCustomerName().trim());
+    rental.setCustomerName(customerName);
     rental.setStartDate(startDate);
     rental.setEndDate(endDate);
     rental.setRentalFee(checkedMoney(days * device.getDailyRate()));

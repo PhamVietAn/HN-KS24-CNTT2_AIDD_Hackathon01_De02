@@ -1,0 +1,20 @@
+{
+  "name": "create oversized name",
+  "method": "POST",
+  "path": "/rentals",
+  "expectedStatus": 400,
+  "status": 500,
+  "response": {
+    "timestamp": "2026-12-18T08:36:22.735+07:00",
+    "status": 500,
+    "error": "Internal Server Error",
+    "path": "/api/rentals"
+  },
+  "input": {
+    "deviceId": 6,
+    "customerName": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "startDate": "2027-02-01",
+    "endDate": "2027-02-01"
+  },
+  "passed": false
+}

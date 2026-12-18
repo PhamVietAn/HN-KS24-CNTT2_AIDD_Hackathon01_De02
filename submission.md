@@ -186,3 +186,31 @@ npm run dev
 ```
 
 Mở `http://localhost:5173` và kiểm tra ngày hệ thống `2026-12-21`.
+
+## 7. Rà soát lại toàn bộ bài Đề 02
+
+Lần rà soát này thực hiện trên LensHub trong workspace Đề 02. Remote `origin` được đối chiếu với `git@github-work:PhamVietAn/HN-KS24-CNTT2_AIDD_Hackathon01_De02.git`. Các bảng ở mục 2–6 giữ kết quả của lần triển khai ban đầu. Bằng chứng bên dưới ghi nhận lần kiểm tra bổ sung trên schema MySQL riêng, dùng `init.sql` gốc rồi thêm dữ liệu kiểm thử có ID, giá ngày và cọc khác bộ mẫu.
+
+Kết quả chạy cuối đạt **95/95 yêu cầu HTTP** và các đối chiếu dữ liệu kèm theo. Lịch sử gia hạn được đọc lại sau khi khởi động lại tiến trình Java.
+
+### Kết quả đối chiếu với đề
+
+| Yêu cầu | Kết quả kiểm chứng | Bằng chứng |
+| --- | --- | --- |
+| 4.1 · Lọc ngày, loại, trạng thái, nhận máy | Bao gồm ngày kết thúc, kết hợp ba bộ lọc, dữ liệu sai trả 400, nhận trong kỳ thuê, chặn sai trạng thái và ID thiếu. | [Yêu cầu HTTP và phản hồi](docs/evidence/api-recheck.json) |
+| 4.2 · Gia hạn và lưu lịch sử | Kiểm các mức 1–7 ngày với giá lẻ 5.011 đ/ngày, biên trùng lịch, tối đa hai lần, dữ liệu cũ có số lượt, đơn huỷ giải phóng lịch và lịch sử sau khởi động lại JVM. | [Kết quả API và lịch sử MySQL](docs/evidence/api-recheck.json) |
+| 4.3 · Trả máy và báo cáo | Kiểm ngày trễ 0/1/2/3/12, giá lẻ, trần cọc, hoàn cọc, thu thêm, trả sớm, phí sai, báo cáo hai đầu, tỷ lệ làm tròn và khoảng trống. | [Kết quả API](docs/evidence/api-recheck.json) |
+| Tạo đơn và thao tác đồng thời | Tạo đơn theo kỳ thuê tính cả hai đầu, chặn trùng lịch, quá 14 ngày, tên rỗng hoặc quá dài. Bốn yêu cầu đặt cùng thiết bị và kỳ thuê có đúng một thành công, ba trả 409. Ba yêu cầu gia hạn đến cùng ngày có đúng một cập nhật và một bản ghi lịch sử. | [Kết quả API](docs/evidence/api-recheck.json) |
+| Thuê lại sau trả máy | Đơn cũ đã trả bị chặn nhận máy hoặc gia hạn. Tạo đơn mới cho thiết bị #6 trong kỳ 21–23/12 sau khi trả sớm #7 thành công, HTTP 201, phí 300.000 đ. | Ca `returned device can be rented with a new order` trong [kết quả API](docs/evidence/api-recheck.json) |
+| Giao diện React | Tạo, lọc, nhận máy, gia hạn, lịch sử sau tải trang, trả và báo cáo chạy được. Chromium có 0 lỗi JavaScript hoặc console trong các luồng thành công. Viewport 390 px cuộn bảng trong thẻ, trang vừa màn hình. | [Kết quả trình duyệt](docs/evidence/ui-recheck.json), [ảnh LensHub tại local](docs/evidence/lenshub-desktop.png) |
+| 4.4 · Phản biện diff mẫu | Đối chiếu ba lỗi ở mục 5 với quy tắc và bản diff. Tệp mẫu giữ cùng nội dung commit starter. | Mục 5 và kết quả Git |
+| Kiểm thử và build | 9 kiểm thử Java đạt, 0 failures/errors/skipped. Gradle test và bootJar thành công. React build thành công, 32 modules. | [Kết quả unit](docs/evidence/unit-recheck.json), [Gradle](docs/evidence/backend-recheck.txt), [React](docs/evidence/frontend-recheck.txt) |
+| Chạy local | Backend khởi động qua `gradlew.bat bootRun` ở cổng 8080. Frontend `localhost:5173` trả đúng LensHub, TODAY 21/12/2026, 6 thiết bị và 20 đơn hiện có. | [Kiểm tra startup](docs/evidence/local-startup.json) |
+
+### Lỗi tìm thấy và đã sửa
+
+Tên khách dài 101 ký tự trước đây vượt chiều dài cột `customer_name`, khiến `POST /api/rentals` trả 500. [Phản hồi trước sửa](docs/evidence/review-finding-before.json) ghi lại ca lỗi thật. Backend nay kiểm giới hạn sau khi trim và trả 400 trước khi ghi database. Frontend giới hạn ô tên khách ở 100 ký tự. Thêm kiểm thử hồi quy `oversizedCustomerNameIsRejectedBeforeDatabaseWrite` và chạy lại toàn bộ bộ kiểm API.
+
+Các thay đổi sửa lỗi lần này nằm ở `RentalService.java`, `RentalServiceTest.java` và `App.jsx`, kèm đặc tả và bằng chứng kiểm chứng. Những thao tác kiểm có ghi dữ liệu đều dùng schema riêng. Giữ `.env`, `database/init.sql` và `sample-agent.diff` theo cấu hình và tài nguyên ban đầu. Các tệp build và mật khẩu được bỏ qua trong Git.
+
+Đề ghi công cụ Antigravity IDE. Quá trình triển khai và kiểm chứng trong phiên này dùng Codex, đã khai báo tại mục 1. Đây là thông tin công cụ thực tế để người chấm đối chiếu quy định môn học.

@@ -2,6 +2,7 @@ package com.lenshub.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.lenshub.dto.CreateRentalRequest;
 import com.lenshub.exception.ApiException;
 import com.lenshub.model.*;
 import com.lenshub.repository.*;
@@ -46,6 +47,17 @@ class RentalServiceTest {
   }
   @Test void invalidCalendarDateIsRejected() {
     assertEquals(400, assertThrows(ApiException.class, () -> service.parseStrictDate("2026-02-29", "date")).getStatus().value());
+  }
+
+  @Test void oversizedCustomerNameIsRejectedBeforeDatabaseWrite() {
+    CreateRentalRequest request = new CreateRentalRequest();
+    request.setCustomerName("A".repeat(101));
+
+    ApiException error = assertThrows(ApiException.class, () -> service.createRental(request));
+
+    assertEquals(400, error.getStatus().value());
+    verifyNoInteractions(devices);
+    verify(rentals, never()).save(any());
   }
 
   @Test void oneLateDayRoundsHalfRateAndRefundsDeposit() {

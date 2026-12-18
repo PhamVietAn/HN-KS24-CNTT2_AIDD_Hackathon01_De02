@@ -1,0 +1,7 @@
+{
+  "Url": "http://localhost:5173/",
+  "Backend": "gradlew.bat bootRun on port 8080",
+  "Today": "2026-12-21",
+  "DeviceCount": 6,
+  "RentalCount": 20
+}

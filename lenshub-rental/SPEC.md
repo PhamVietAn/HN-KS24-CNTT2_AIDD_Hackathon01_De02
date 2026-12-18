@@ -33,3 +33,5 @@ Phí của mỗi lần là số ngày trong ba ngày đầu nhân giá ngày, c�
 ## 4. Phạm vi
 
 Giữ hành vi xem thiết bị, tạo đơn, chặn trùng lịch và lọc trạng thái của starter kit. Phạm vi bài này gồm 4.1–4.3, phản biện bản diff mẫu và bàn giao. Các chức năng quản trị thiết bị, xác thực, thu tiền thực tế, sửa hoặc huỷ đơn và xuất tệp báo cáo nằm ngoài phạm vi.
+
+Khi tạo đơn, tên khách được cắt khoảng trắng hai đầu, cần có nội dung và dài tối đa 100 ký tự theo cột `customer_name` hiện có. Tên vượt giới hạn trả `400` trước khi ghi MySQL. Sau khi trả máy, có thể tạo đơn mới cho cùng thiết bị nếu các ngày mới còn trống.

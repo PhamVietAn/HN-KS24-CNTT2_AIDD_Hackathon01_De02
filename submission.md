@@ -134,3 +134,55 @@ dist/assets/index-DjE8kS3S.css    1.29 kB │ gzip:  0.60 kB
 dist/assets/index-D0pO9pfE.js   151.12 kB │ gzip: 48.69 kB
 ✓ built in 364ms
 ```
+
+Ảnh chụp trạng thái Git tại commit `6b86e4f`, sau khi ghi xong bằng chứng và trước khi chép kết quả lệnh vào phiếu:
+
+```text
+> git log --oneline
+6b86e4f docs: record live LensHub verification and code review
+6d7c63d feat: settle equipment returns and report revenue
+1f84bd7 feat: extend rentals and persist fee history
+a08f1e9 feat: fix rental filters and add pickup
+54a7f06 docs: define LensHub rules and verification plan
+7d456d9 chore: add original LensHub starter kit
+
+> git diff --stat 7d456d9 HEAD
+ lenshub-rental/AGENTS.md                           |  10 ++
+ lenshub-rental/PLAN.md                             |  12 ++
+ lenshub-rental/SPEC.md                             |  35 +++++
+ .../com/lenshub/controller/RentalController.java   |  26 +++-
+ .../com/lenshub/controller/ReportController.java   |  18 +++
+ .../java/com/lenshub/dto/ExtendRentalRequest.java  |   8 ++
+ .../main/java/com/lenshub/model/ExtensionLog.java  |  51 +++++++
+ .../com/lenshub/repository/DeviceRepository.java   |   8 ++
+ .../lenshub/repository/ExtensionLogRepository.java |   9 ++
+ .../com/lenshub/repository/RentalRepository.java   |  11 ++
+ .../java/com/lenshub/service/RentalService.java    | 152 ++++++++++++++++++++-
+ .../com/lenshub/service/RentalServiceTest.java     |  79 +++++++++++
+ lenshub-rental/frontend/src/App.jsx                | 120 ++++++++++++++--
+ lenshub-rental/frontend/src/api/rentalsApi.js      |  27 +++-
+ lenshub-rental/frontend/src/styles.css             |   7 +
+ submission.md                                      | 130 +++++++++++++-----
+ 16 files changed, 645 insertions(+), 58 deletions(-)
+
+> git status
+On branch main
+nothing to commit, working tree clean
+```
+
+### Chạy lại trên Windows
+
+Sau khi chuẩn bị schema MySQL theo `database/init.sql` và điền `.env` từ `.env.example`, mở hai terminal trong `lenshub-rental`. Chọn JDK 17 cho terminal chạy backend.
+
+```powershell
+Set-Location backend
+.\gradlew.bat bootRun
+```
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Mở `http://localhost:5173` và kiểm tra ngày hệ thống `2026-12-21`.

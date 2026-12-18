@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createRental, fetchDevices, fetchHealth, fetchRentals } from "./api/rentalsApi";
+import { createRental, fetchDevices, fetchHealth, fetchRentals, pickUpRental } from "./api/rentalsApi";
 
 const INITIAL_FORM = {
   deviceId: "1",
@@ -22,7 +22,7 @@ export default function App() {
   const [devices, setDevices] = useState([]);
   const [rentals, setRentals] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [filters, setFilters] = useState({ status: "", date: "" });
+  const [filters, setFilters] = useState({ status: "", category: "", date: "" });
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextFilters = filters) {
@@ -52,6 +52,14 @@ export default function App() {
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
+  }
+
+  async function handlePickup(id) {
+    try {
+      await pickUpRental(id);
+      setBanner({ type: "ok", text: `Đã nhận máy cho đơn #${id}` });
+      await refreshList();
+    } catch (err) { setBanner({ type: "err", text: err.message }); }
   }
 
   function changeFilter(field, value) {
@@ -95,6 +103,9 @@ export default function App() {
 
       <div className="card">
         <div className="filter-row">
+          <select aria-label="Loại thiết bị" value={filters.category} onChange={(e) => changeFilter("category", e.target.value)}>
+            <option value="">Tất cả loại</option><option value="CAMERA">Máy ảnh</option><option value="LENS">Ống kính</option>
+          </select>
           <select value={filters.status} onChange={(e) => changeFilter("status", e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -108,7 +119,7 @@ export default function App() {
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Thiết bị</th><th>Khách</th><th>Thời gian</th><th>Tiền thuê</th><th>Cọc</th><th>Trạng thái</th>
+              <th>ID</th><th>Thiết bị</th><th>Khách</th><th>Thời gian</th><th>Tiền thuê</th><th>Cọc</th><th>Trạng thái</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -121,6 +132,7 @@ export default function App() {
                 <td>{money(rental.rentalFee + rental.extensionFee)}</td>
                 <td>{money(rental.deposit)}</td>
                 <td>{STATUS_LABELS[rental.status] || rental.status}</td>
+                <td>{rental.status === "RESERVED" && <button onClick={() => handlePickup(rental.id)}>Nhận máy</button>}</td>
               </tr>
             ))}
           </tbody>

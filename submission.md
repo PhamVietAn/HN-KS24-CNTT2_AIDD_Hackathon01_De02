@@ -213,4 +213,6 @@ Tên khách dài 101 ký tự trước đây vượt chiều dài cột `custome
 
 Các thay đổi sửa lỗi lần này nằm ở `RentalService.java`, `RentalServiceTest.java` và `App.jsx`, kèm đặc tả và bằng chứng kiểm chứng. Những thao tác kiểm có ghi dữ liệu đều dùng schema riêng. Giữ `.env`, `database/init.sql` và `sample-agent.diff` theo cấu hình và tài nguyên ban đầu. Các tệp build và mật khẩu được bỏ qua trong Git.
 
+[Kết quả rà soát Git](docs/evidence/git-recheck.txt) lưu remote, lịch sử commit, diff so với starter, trạng thái sạch tại commit `49951c6`, kiểm tra whitespace và hash của diff mẫu. Snapshot được ghi trước commit bổ sung chính tệp bằng chứng này.
+
 Đề ghi công cụ Antigravity IDE. Quá trình triển khai và kiểm chứng trong phiên này dùng Codex, đã khai báo tại mục 1. Đây là thông tin công cụ thực tế để người chấm đối chiếu quy định môn học.
